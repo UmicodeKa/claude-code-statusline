@@ -211,9 +211,9 @@ The spark character (`spark_of`), the usage rounding (`round_int`), the remainin
 The rate chart (the rightmost character and the history) and the weekly spark pass `floor` to `spark_of` and decide the level with `int(p / 100 × 8)` (rounded down). Only ctx keeps rounding to nearest (`int(p / 100 × 8 + 0.5)`).
 
 - With rounding to nearest, depending on where a value falls within a level, the remaining capacity can look up to 6.25 points (half a level) larger than it is. Making the remaining capacity look larger misleads the user about how much
-  room is left. Rounding down shows everything half a level lower and never makes the remaining capacity look larger. In exchange, a single value can look up to 12.5 points smaller
+  room is left. Rounding down shows everything half a level lower and never makes the remaining capacity look larger (except for 0–12% remaining, which the clamp shows as `▁`; see the next item). In exchange, a single value can look up to 12.5 points smaller
 - ctx is usage, so rounding it down would make usage look smaller and make it easier to miss that the context is filling up. It therefore keeps rounding to nearest
-- Because of the clamp, `▁` covers 0–24% remaining, so even 0–12% remaining does not show an empty bar. In that range the remaining capacity is 40% or less, so the `NN%` number and the color are shown, and this is accepted as is. `█`
+- Because of the clamp, `▁` covers 0–24% remaining, so even 0–12% remaining does not show an empty bar. In that range the remaining capacity is 40% or less, so the `NN%` number and the color are shown, and this is accepted as is. However, the number and the color apply only to the current value; in the chart's history characters, 0–24% remaining all becomes `▁`, so the decline within that range is not shown. `█`
   appears only at 100%, so right after a reset (99% remaining) the spark is `▇`
 - `▁▂▃▄▅▆▇█` are defined in 1/8 steps of the cell height, and most terminals draw them filling the cell. They can look taller than neighboring digits and letters, which have margins above and below, but this offset depends on font
   metrics and line spacing, so the code does not compensate for it

@@ -237,7 +237,7 @@ Chart:
 - The `RATE_CHART_LEN − 1` characters on the left show the progression from the [Rate Limit History](#rate-limit-history)
 - When the history has fewer than `RATE_CHART_LEN` entries, the left side is padded with `·` (U+00B7)
 - Even when history cannot be saved (`HISTORY_DIR` is invalid), one character for the current value is output to the right of `RATE_CHART_LEN − 1` `·` characters (with the default length, `···········▁ 10% - 22:13`)
-- Each character (the rightmost one and the history) is one of the eight levels `▁▂▃▄▅▆▇█`. For remaining capacity p, `int(p / 100 × 8)` (rounded down) is clamped to 1–8 and the character for that level is used. Unlike ctx (usage, rounded to nearest), it rounds down so that the remaining capacity never looks larger than it is. As a result, `▁` covers 0–24% remaining and `█` appears only at 100%
+- Each character (the rightmost one and the history) is one of the eight levels `▁▂▃▄▅▆▇█`. For remaining capacity p, `int(p / 100 × 8)` (rounded down) is clamped to 1–8 and the character for that level is used. Unlike ctx (usage, rounded to nearest), it rounds down so that the remaining capacity never looks larger than it is (except for 0–12% remaining, which the clamp shows as `▁`). As a result, `▁` covers 0–24% remaining and `█` appears only at 100%
 
 ### weekly
 
