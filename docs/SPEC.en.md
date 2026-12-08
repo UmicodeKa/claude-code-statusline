@@ -237,6 +237,7 @@ Chart:
 - The `RATE_CHART_LEN − 1` characters on the left show the progression from the [Rate Limit History](#rate-limit-history)
 - When the history has fewer than `RATE_CHART_LEN` entries, the left side is padded with `·` (U+00B7)
 - Even when history cannot be saved (`HISTORY_DIR` is invalid), one character for the current value is output to the right of `RATE_CHART_LEN − 1` `·` characters (with the default length, `···········▁ 10% - 22:13`)
+- Each character (the rightmost one and the history) is one of the eight levels `▁▂▃▄▅▆▇█`. For remaining capacity p, `int(p / 100 × 8)` (rounded down) is clamped to 1–8 and the character for that level is used. Unlike ctx (usage, rounded to nearest), it rounds down so that the remaining capacity never looks larger than it is. As a result, `▁` covers 0–24% remaining and `█` appears only at 100%
 
 ### weekly
 
@@ -248,7 +249,7 @@ Shows the **remaining** 7-day rate limit (100 − usage rounded to an integer) a
 | 40% or less (colored) | `<spark> NN% - Mon` | `<spark> NN%` |
 | Usage is missing | `· --` (uncolored) | `· --` (uncolored) |
 
-- `<spark>` follows the same rule as the rightmost character of the rate chart (eight levels `▁▂▃▄▅▆▇█`; for remaining capacity p, `int(p / 100 × 8 + 0.5)` is clamped to 1–8)
+- `<spark>` follows the same rule as the rate chart (eight levels `▁▂▃▄▅▆▇█`; for remaining capacity p, `int(p / 100 × 8)` (rounded down) is clamped to 1–8)
 - The color thresholds, blinking, the condition for showing the number, and the ` - ` separator are the same as for rate. When a color is applied, everything from `<spark>` to the end is painted together
 - The weekday is the three-letter English abbreviation of the weekday of `resets_at` converted to local time (`Sun` `Mon` `Tue` `Wed` `Thu` `Fri` `Sat`). It is in English regardless of the user's locale
 - It is not affected by `POLL_INTERVAL_SEC` or `RATE_CHART_LEN`
@@ -261,16 +262,16 @@ Shows the **remaining** 7-day rate limit (100 − usage rounded to an integer) a
 
 ```text
 my-project | main ↑2↓3 | c9b8fce 3+13-5 | my-session
-✻ Opus 4.7∙high ▆ 72% | ▇▇▇▆▆▆▅▅▄▄▃▃ 35% - 18:30 | ▅ Thu
+✻ Opus 4.7∙high ▆ 72% | ▇▇▇▆▆▆▅▅▄▄▃▂ 35% - 18:30 | ▄ Thu
 ```
 
 ```text
 my-project | main ↑2↓3 #12✓ 3 | c9b8fce 3+13-5 | my-session
-✻ Opus 4.7∙high ▆ 72% | ▇▇▇▆▆▆▅▅▄▄▃▃ 35% - 18:30 | ▅ Thu
+✻ Opus 4.7∙high ▆ 72% | ▇▇▇▆▆▆▅▅▄▄▃▂ 35% - 18:30 | ▄ Thu
 ```
 
 ```text
-✻ Opus 4.7∙high ▄ | ▇▇▇▆▆▆▆▅▅▅▄▄ 18:30 | ▂ 22% - Thu
+✻ Opus 4.7∙high ▄ | ▇▇▇▆▆▆▆▅▅▅▄▄ 18:30 | ▁ 22% - Thu
 ```
 
 ```text

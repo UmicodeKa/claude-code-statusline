@@ -195,14 +195,35 @@ The rate chart is `RATE_CHART_LEN` characters long (default 12): the left `RATE_
 The spark character (`spark_of`), the usage rounding (`round_int`), the remaining-value computation (`set_remaining`), and the color decisions (`*_color`) write their results into the caller's variable with `printf -v`. Capturing with
 `$(...)` would add one fork per call, and the rate chart calls these once per character.
 
-- `spark_of` converts an integer value to a level with the bash arithmetic expression `(8p + 50) / 100` and does not start `awk`. `awk` is used only for decimals (ctx usage) and values of 9 or more digits. rate history and remaining values
-  are always integers, so regardless of chart length the only `awk` for sparks is the one for ctx
+- `spark_of` converts an integer value to a level with the bash arithmetic expression `(8p + 50) / 100` (`8p / 100` when the third argument is `floor`) and does not start `awk`. `awk` is used only for decimals (ctx usage) and values
+  of 9 or more digits. rate history and remaining values are always integers, so regardless of chart length the only `awk` for sparks is the one for ctx
 - For an integer p, `awk`'s `int(p / 100 × 8 + 0.5)` and the arithmetic expression `(8p + 50) / 100` agree. Both truncate toward 0, so they agree for negative values as well, and `8p + 50` is never a multiple of 100 (it leaves remainder 2
   when divided by 4), so there are no boundaries where floating-point error could change the level
+- With `floor`, `int(p / 100 × 8)` and `8p / 100` also agree. The level boundaries are the values where `p / 100` equals `n / 8`, and `n / 8` is exactly representable in binary, so floating-point error does not change the level even
+  at a boundary
 - A leading 0 is converted to decimal with `10#`, because the arithmetic expression would try to read `08` as octal and fail
 - Local variables in functions that receive the name of the destination variable get a per-function prefix (`_so_` / `_sr_` / `_ci_`). bash variables have dynamic scope, so if a local variable has the same name as the caller's, `printf -v`
   writes to the local instead of the caller's
 - `eval` is not used. With `printf -v`, symbols in the value are never executed as code
+
+### Rounding Down the rate / weekly Sparks
+
+The rate chart (the rightmost character and the history) and the weekly spark pass `floor` to `spark_of` and decide the level with `int(p / 100 × 8)` (rounded down). Only ctx keeps rounding to nearest (`int(p / 100 × 8 + 0.5)`).
+
+- With rounding to nearest, depending on where a value falls within a level, the remaining capacity can look up to 6.25 points (half a level) larger than it is. Making the remaining capacity look larger misleads the user about how much
+  room is left. Rounding down shows everything half a level lower and never makes the remaining capacity look larger. In exchange, a single value can look up to 12.5 points smaller
+- ctx is usage, so rounding it down would make usage look smaller and make it easier to miss that the context is filling up. It therefore keeps rounding to nearest
+- Because of the clamp, `▁` covers 0–24% remaining, so even 0–12% remaining does not show an empty bar. In that range the remaining capacity is 40% or less, so the `NN%` number and the color are shown, and this is accepted as is. `█`
+  appears only at 100%, so right after a reset (99% remaining) the spark is `▇`
+- `▁▂▃▄▅▆▇█` are defined in 1/8 steps of the cell height, and most terminals draw them filling the cell. They can look taller than neighboring digits and letters, which have margins above and below, but this offset depends on font
+  metrics and line spacing, so the code does not compensate for it
+- Tests that guard it: `193-rate-weekly-spark-floor-boundaries` (both sides of each level boundary, and rounding to nearest for ctx)
+
+Rejected alternatives:
+
+- Raising the threshold for showing the `NN%` number: it only widens the range where the number appears, and the bias of the spark itself remains
+- Adding or subtracting an offset to the remaining capacity before deciding the level: it becomes a correction tuned to appearance, and the amount it rests on varies with the font and terminal. Rounding down can be explained as a rule:
+  never make the remaining capacity look larger
 
 ### History Files and Locking
 
@@ -708,7 +729,7 @@ Using the same order in both versions confines the implementation difference to 
 
 ### rate Chart Base and Rightmost Replacement
 
-- Location: `rate_chart=$(history_chart /dev/null)`, `spark_of rate_now_spark "$rate_remaining"`, and `rate_chart="${rate_chart:0:$((RATE_CHART_LEN - 1))}${rate_now_spark}"` in main
+- Location: `rate_chart=$(history_chart /dev/null)`, `spark_of rate_now_spark "$rate_remaining" floor`, and `rate_chart="${rate_chart:0:$((RATE_CHART_LEN - 1))}${rate_now_spark}"` in main
 - What it does: see [rate Chart Base and the Rightmost Current Value](#rate-chart-base-and-the-rightmost-current-value)
 - What happens if removed: without the replacement, the rightmost character is also a throttled old value, and the remaining amount right after a reset is not reflected. Moving the base initialization after the `HISTORY_DIR` branch, or
   removing it, leaves `rate_chart` empty when history is disabled, and the rightmost character is not drawn

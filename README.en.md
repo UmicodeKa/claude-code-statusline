@@ -21,14 +21,14 @@ The status line is shown on two lines like this.
 
 ```text
 my-project | main ↑2↓3 | c9b8fce 3+13-5 | my-session
-✻ Opus 4.7∙high ▆ 72% | ▇▇▇▆▆▆▅▅▄▄▃▃ 35% - 18:30 | ▅ Thu
+✻ Opus 4.7∙high ▆ 72% | ▇▇▇▆▆▆▅▅▄▄▃▂ 35% - 18:30 | ▄ Thu
 ```
 
 [`PR_STATUS`](#showing-pr-status-with-pr_status1) is enabled by default, so on a branch with a PR (when `gh` is usable) the PR number appears in the branch column, followed by the CI state if there are checks and the number of comments if there are any.
 
 ```text
 my-project | main ↑2↓3 #12✓ 3 | c9b8fce 3+13-5 | my-session
-✻ Opus 4.7∙high ▆ 72% | ▇▇▇▆▆▆▅▅▄▄▃▃ 35% - 18:30 | ▅ Thu
+✻ Opus 4.7∙high ▆ 72% | ▇▇▇▆▆▆▅▅▄▄▃▂ 35% - 18:30 | ▄ Thu
 ```
 
 - Line 1: directory name / git branch (with the difference from the remote; the GitHub PR status is also shown while [`PR_STATUS`](#showing-pr-status-with-pr_status1) is enabled, which is the
@@ -298,42 +298,42 @@ Normal (no warnings, no changes):
 
 ```text
 my-project | main | c9b8fce | my-session
-✻ Opus 4.7∙high ▄ | ▇▇▇▆▆▆▆▅▅▅▄▄ 18:30 | ▅ Thu
+✻ Opus 4.7∙high ▄ | ▇▇▇▆▆▆▆▅▅▅▄▄ 18:30 | ▄ Thu
 ```
 
 Branch with changes and a PR (`PR_STATUS=1`), context and rate limit in the warning range:
 
 ```text
 my-project | main ↑2↓3 #12✓ 3 | c9b8fce 3+13-5 | my-session
-✻ Opus 4.7∙high ▆ 72% | ▇▇▇▆▆▆▅▅▄▄▃▃ 35% - 18:30 | ▅ Thu
+✻ Opus 4.7∙high ▆ 72% | ▇▇▇▆▆▆▅▅▄▄▃▂ 35% - 18:30 | ▄ Thu
 ```
 
 Weekly limit in the warning range (22% remaining):
 
 ```text
 my-project | main | c9b8fce | my-session
-✻ Opus 4.7∙high ▄ | ▇▇▇▆▆▆▆▅▅▅▄▄ 18:30 | ▂ 22% - Thu
+✻ Opus 4.7∙high ▄ | ▇▇▇▆▆▆▆▅▅▅▄▄ 18:30 | ▁ 22% - Thu
 ```
 
 Long names are truncated (the commit hash and changed lines are not truncated):
 
 ```text
 my-project | feature/improve-sta…/trim | c9b8fce 1+8 | my-project-refactoring-and-cleanup-work…
-✻ Opus 4.7∙high ▄ | ▇▇▇▆▆▆▆▅▅▅▄▄ 18:30 | ▅ Thu
+✻ Opus 4.7∙high ▄ | ▇▇▇▆▆▆▆▅▅▅▄▄ 18:30 | ▄ Thu
 ```
 
 `SHOW_MODEL_NAME=0`:
 
 ```text
 my-project | main | c9b8fce | my-session
-✻ xhigh ▄ | ▇▇▇▆▆▆▆▅▅▅▄▄ 18:30 | ▅ Thu
+✻ xhigh ▄ | ▇▇▇▆▆▆▆▅▅▅▄▄ 18:30 | ▄ Thu
 ```
 
 Outside a git repository and without a session name:
 
 ```text
 my-project
-✻ Opus 4.7∙high ▄ | ▇▇▇▆▆▆▆▅▅▅▄▄ 18:30 | ▅ Thu
+✻ Opus 4.7∙high ▄ | ▇▇▇▆▆▆▆▅▅▅▄▄ 18:30 | ▄ Thu
 ```
 
 ## Color reference
