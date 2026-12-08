@@ -477,25 +477,33 @@ case "$COLOR_SCHEME" in
     ;;
 esac
 
-# spark_of <変数名> <0-100 の値>
+# spark_of <変数名> <0-100 の値> [floor]
 # 値を ▁..█ の 8 階調の 1 文字にして変数に入れる。値が空なら · にする。
-# 段は int(p / 100 × 8 + 0.5) を 1..8 に収めた値。整数は bash の算術式 (8p + 50) / 100 で求め (fork しない)、
-# 小数 (ctx の使用率) と 9 桁以上の値だけ awk で求める。整数では両者が一致する: どちらも 0 に向かって
-# 切り捨て、8p + 50 は 100 の倍数にならないので浮動小数点の誤差で段が変わる境目もない。
+# 段は int(p / 100 × 8 + 0.5) (四捨五入) を 1..8 に収めた値。第 3 引数が floor のときだけ int(p / 100 × 8)
+# (切り捨て) にする。rate / weekly の残量は floor で渡し、残量を実際より多く見せない。ctx は使用率なので
+# 四捨五入のまま (切り捨てると使用率を少なく見せ、context が埋まりかけているのを見落としやすくなる)。
+# 整数は bash の算術式 (8p + 50) / 100 (floor では 8p / 100) で求め (fork しない)、小数 (ctx の使用率) と
+# 9 桁以上の値だけ awk で求める。整数では両者が一致する: どちらも 0 に向かって切り捨て、8p + 50 は 100 の
+# 倍数にならず、floor の境目 (p / 100 = n / 8) は二進数で正確に表せるので、浮動小数点の誤差で段が変わる
+# 境目もない。
 # 書き込み先を受け取る関数なので、ローカル変数は接頭辞 (_so_) で呼び出し側の変数名と分ける。
 spark_of() {
-  local _so_abs=${2#-} _so_i
+  local _so_abs=${2#-} _so_i _so_half=50 _so_awk_half=0.5
   if [ -z "$2" ]; then
     printf -v "$1" '%s' '·'
     return
   fi
+  if [ "$3" = floor ]; then
+    _so_half=0
+    _so_awk_half=0
+  fi
   case "$_so_abs" in
     ''|*[!0-9]*|?????????*)
-      _so_i=$(awk -v p="$2" 'BEGIN { printf "%d", int((p / 100.0) * 8 + 0.5) }') ;;
+      _so_i=$(awk -v p="$2" -v h="$_so_awk_half" 'BEGIN { printf "%d", int((p / 100.0) * 8 + h) }') ;;
     *)
       _so_i=$((10#$_so_abs))
       [ "$_so_abs" != "$2" ] && _so_i=$((-_so_i))
-      _so_i=$(((_so_i * 8 + 50) / 100)) ;;
+      _so_i=$(((_so_i * 8 + _so_half) / 100)) ;;
   esac
   [ "$_so_i" -lt 1 ] && _so_i=1
   [ "$_so_i" -gt 8 ] && _so_i=8
@@ -696,7 +704,7 @@ history_chart() {
     local v spark
     while IFS= read -r v; do
       [ -z "$v" ] && continue
-      spark_of spark "$v"
+      spark_of spark "$v" floor
       out+=$spark
       count=$((count + 1))
     done < <(tail -n "$RATE_CHART_LEN" "$file" 2>/dev/null)
@@ -1822,7 +1830,7 @@ rate_remaining=$rate_adopted
 # ${var:0:N} は LC_ALL=C.UTF-8 固定下で文字数換算になり、spark の 3 バイト文字でも先頭
 # RATE_CHART_LEN-1 文字を正しく切り出せる (truncate_label と同じロケール前提)。
 if [ -n "$rate_remaining" ]; then
-  spark_of rate_now_spark "$rate_remaining"
+  spark_of rate_now_spark "$rate_remaining" floor
   # shellcheck disable=SC2154 # rate_now_spark は直前の spark_of が printf -v で書く
   rate_chart="${rate_chart:0:$((RATE_CHART_LEN - 1))}${rate_now_spark}"
 fi
@@ -1868,7 +1876,7 @@ rate_str=$(format_limit "$rate_remaining" "$rate_reset" "$rate_chart" '%H:%M' ra
 # 使用率が欠落していれば spark_of が · を返し、format_limit が `· --` にする (列は残す)。
 set_remaining weekly_remaining "$weekly_pct"
 # shellcheck disable=SC2154 # weekly_remaining は直前の set_remaining が printf -v で書く
-spark_of weekly_spark "$weekly_remaining"
+spark_of weekly_spark "$weekly_remaining" floor
 # shellcheck disable=SC2154 # weekly_spark は直前の spark_of が printf -v で書く
 weekly_str=$(format_limit "$weekly_remaining" "$weekly_reset" "$weekly_spark" '%a' weekly)
 

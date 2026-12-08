@@ -16,14 +16,14 @@ Claude Code のステータスラインをカスタマイズするスクリプ�
 
 ```text
 my-project | main ↑2↓3 | c9b8fce 3+13-5 | my-session
-✻ Opus 4.7∙high ▆ 72% | ▇▇▇▆▆▆▅▅▄▄▃▃ 35% - 18:30 | ▅ Thu
+✻ Opus 4.7∙high ▆ 72% | ▇▇▇▆▆▆▅▅▄▄▃▂ 35% - 18:30 | ▄ Thu
 ```
 
 [`PR_STATUS`](#pr_status1-で-pr-の状態を表示する) は既定で有効で、`gh` が使えて PR のあるブランチでは、ブランチ列に PR の番号が出る。CI のチェックがあれば状態を、コメントがあれば件数を添える。
 
 ```text
 my-project | main ↑2↓3 #12✓ 3 | c9b8fce 3+13-5 | my-session
-✻ Opus 4.7∙high ▆ 72% | ▇▇▇▆▆▆▅▅▄▄▃▃ 35% - 18:30 | ▅ Thu
+✻ Opus 4.7∙high ▆ 72% | ▇▇▇▆▆▆▅▅▄▄▃▂ 35% - 18:30 | ▄ Thu
 ```
 
 - 1 行目: ディレクトリ名 / git ブランチ (リモートとの差つき。[`PR_STATUS`](#pr_status1-で-pr-の状態を表示する) が有効 (既定) なら GitHub の PR の状態も表示) / コミットハッシュと作業ツリーの変更行数 / セッション名
@@ -284,42 +284,42 @@ PR_STATUS=0
 
 ```text
 my-project | main | c9b8fce | my-session
-✻ Opus 4.7∙high ▄ | ▇▇▇▆▆▆▆▅▅▅▄▄ 18:30 | ▅ Thu
+✻ Opus 4.7∙high ▄ | ▇▇▇▆▆▆▆▅▅▅▄▄ 18:30 | ▄ Thu
 ```
 
 ブランチに変更と PR あり (`PR_STATUS=1`)、コンテキストとレートリミットが警告域:
 
 ```text
 my-project | main ↑2↓3 #12✓ 3 | c9b8fce 3+13-5 | my-session
-✻ Opus 4.7∙high ▆ 72% | ▇▇▇▆▆▆▅▅▄▄▃▃ 35% - 18:30 | ▅ Thu
+✻ Opus 4.7∙high ▆ 72% | ▇▇▇▆▆▆▅▅▄▄▃▂ 35% - 18:30 | ▄ Thu
 ```
 
 週間リミットが警告域 (残量 22%):
 
 ```text
 my-project | main | c9b8fce | my-session
-✻ Opus 4.7∙high ▄ | ▇▇▇▆▆▆▆▅▅▅▄▄ 18:30 | ▂ 22% - Thu
+✻ Opus 4.7∙high ▄ | ▇▇▇▆▆▆▆▅▅▅▄▄ 18:30 | ▁ 22% - Thu
 ```
 
 長い名前は省略される (コミットハッシュと変更行数は省略されない):
 
 ```text
 my-project | feature/improve-sta…/trim | c9b8fce 1+8 | my-project-refactoring-and-cleanup-work…
-✻ Opus 4.7∙high ▄ | ▇▇▇▆▆▆▆▅▅▅▄▄ 18:30 | ▅ Thu
+✻ Opus 4.7∙high ▄ | ▇▇▇▆▆▆▆▅▅▅▄▄ 18:30 | ▄ Thu
 ```
 
 `SHOW_MODEL_NAME=0`:
 
 ```text
 my-project | main | c9b8fce | my-session
-✻ xhigh ▄ | ▇▇▇▆▆▆▆▅▅▅▄▄ 18:30 | ▅ Thu
+✻ xhigh ▄ | ▇▇▇▆▆▆▆▅▅▅▄▄ 18:30 | ▄ Thu
 ```
 
 git 管理外でセッション名も無い:
 
 ```text
 my-project
-✻ Opus 4.7∙high ▄ | ▇▇▇▆▆▆▆▅▅▅▄▄ 18:30 | ▅ Thu
+✻ Opus 4.7∙high ▄ | ▇▇▇▆▆▆▆▅▅▅▄▄ 18:30 | ▄ Thu
 ```
 
 ## 色の早見表
