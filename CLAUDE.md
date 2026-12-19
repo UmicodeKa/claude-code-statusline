@@ -28,13 +28,13 @@ Claude Code の statusline を描画するシェルスクリプトです。macOS
 
 ## 変更の進め方
 
-1. 編集前に `npm test` を実行し、green であることを確認する (ベースライン)。
+1. 編集前に `npm test` と `npm run check` を実行し、green であることを確認する (ベースライン)。失敗していたら、作業の前に報告する。
 2. 共通仕様に関わる変更は macOS 版と Linux 版の両方に入れる。
 3. 出力が変わる変更では、[docs/SPEC.md](docs/SPEC.md) と `tests/assertions/` の期待値を同じ変更で更新する。
 4. 出力を変えないリファクタでは、既存のアサーションを書き換えない。既存ケースがそのまま pass することで出力不変を確認する。
 5. 英語版のある日本語のドキュメント (`README.md`、`docs/SPEC.md`、`docs/DESIGN.md`、`docs/DEVELOPMENT.md`、`tests/README.md`) を変えたら、対応する `*.en.md` も同じ変更で更新する。日本語版が正本。見出し･表の行数･コードスパン･箇条書きの入れ子の食い違いは `tests/translation-parity.sh` が検出する。`CLAUDE.md` は英語版を作らない。
    `statusline.conf` のコメントは日英併記で、自動検出がないため、コメントを変えたら日本語と英語の両方の行を更新する。
-6. 仕上げに `npm test`、`npm run check`、`npm run preview` (ANSI 色を含む実出力の目視確認) を実行する。
+6. コミットの前に毎回 `npm test` と `npm run check` を実行し、両方が成功してからコミットする。失敗したら出力を `tail` や `grep` で絞らずに読み、失敗したタスクをすべて直す。仕上げに `npm run preview` (ANSI 色を含む実出力の目視確認) も実行する。
 7. PR の説明には、影響する SPEC のセクションと、出力が変わるかどうかを書く。
 
 CI は Linux 版のみを実行します。macOS 版の変更はローカルの `npm test` で確認してください。回帰テストは実行できる側のスクリプトだけを検証するため、両版のドリフトは `npm test` に含まれる `tests/script-parity.sh` (OS 非依存、CI でも実行) で検出します。
