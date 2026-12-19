@@ -122,13 +122,13 @@ check_assertions() {
         fi
         ;;
       contains)
-        if ! printf '%s' "$output" | grep -qF -- "$expected"; then
+        if ! [[ "$output" == *"$expected"* ]]; then
           printf '    [FAIL] contains: %s\n' "$expected" >&2
           failed=1
         fi
         ;;
       not_contains)
-        if printf '%s' "$output" | grep -qF -- "$expected"; then
+        if [[ "$output" == *"$expected"* ]]; then
           printf '    [FAIL] not_contains: %s\n' "$expected" >&2
           printf '      actual: %s\n' "$output" >&2
           failed=1
@@ -181,7 +181,7 @@ check_assertions() {
         # session_name 行になったため、「1 行目に出ないこと」を検証したい既存の
         # 意図は not_contains では表現できなくなった。
         local nc_line1="${output%%$'\n'*}"
-        if printf '%s' "$nc_line1" | grep -qF -- "$expected"; then
+        if [[ "$nc_line1" == *"$expected"* ]]; then
           printf '    [FAIL] not_contains_line1: %s\n' "$expected" >&2
           printf '      actual(line1): %s\n' "$nc_line1" >&2
           failed=1
@@ -192,7 +192,7 @@ check_assertions() {
         # 誤検知せずに「2 行目に出ないこと」を検証する。2 行目が無ければ自明に pass。
         local nc_line2=""
         if [ "$output" != "${output%%$'\n'*}" ]; then nc_line2="${output#*$'\n'}"; fi
-        if printf '%s' "$nc_line2" | grep -qF -- "$expected"; then
+        if [[ "$nc_line2" == *"$expected"* ]]; then
           printf '    [FAIL] not_contains_line2: %s\n' "$expected" >&2
           printf '      actual(line2): %s\n' "$nc_line2" >&2
           failed=1

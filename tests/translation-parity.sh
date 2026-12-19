@@ -121,7 +121,7 @@ check_language_links() {
   local ja=$1 en=$2
   local name=${ja%.md}
   local ja_base=${ja##*/} en_base=${en##*/}
-  if head -n 1 "$REPO_DIR/$ja" | grep -qF "[🌍 English version here](./$en_base)" \
+  if [[ "$(head -n 1 "$REPO_DIR/$ja")" == *"[🌍 English version here](./$en_base)"* ]] \
     && [ "$(head -n 1 "$REPO_DIR/$en")" = "English | [🗾 日本語はこちら](./$ja_base)" ]; then
     pass "lang-link:$name"
   else
