@@ -20,8 +20,9 @@ For the mapping between each defensive piece of code and the test that guards it
 | `e2e-preview.sh` | `npm run preview` | Prints the actual ANSI-colored output to the terminal for visual inspection |
 | `script-parity.sh` | `npm run test:parity` | Statically checks that the shared blocks of both scripts match and that required code is still present |
 | `translation-parity.sh` | `npm run test:translation` | Statically checks that the structure of each Japanese document and its English version (`*.en.md`) has not drifted apart |
+| `git-hooks.sh` | `npm run test:hooks` | Verifies when the git hooks (`.githooks/`) abort, the repair of `core.hooksPath`, and which files the checks and the formatting cover |
 
-`npm test` runs `test:regression`, `test:fetch`, `test:pr`, `test:history`, `test:color`, `test:isolation`, `test:parity`, and `test:translation` in order. `e2e-preview.sh` does not judge pass or fail, so it is not part of `npm test`.
+`npm test` runs `test:regression`, `test:fetch`, `test:pr`, `test:history`, `test:color`, `test:isolation`, `test:parity`, `test:translation`, and `test:hooks` in order. `e2e-preview.sh` does not judge pass or fail, so it is not part of `npm test`.
 
 ### regression.sh
 
@@ -224,6 +225,21 @@ The targets are `README.md`, `docs/SPEC.md`, `docs/DESIGN.md`, `docs/DEVELOPMENT
 | `lists:<name>` | The number and indent (nesting depth) of list items are the same. Losing the indent when wrapping a line breaks the nesting |
 
 - Code blocks are not counted. Code spans that contain Japanese characters or placeholders (such as `<name>`) are not compared, because they change in translation.
+
+### git-hooks.sh
+
+Runs the real `git` in temporary repositories and checks the following 4 kinds of behavior. It does not start the statusline scripts.
+
+| Check name | What it verifies |
+| --- | --- |
+| `pre-commit:*` | The commit is aborted when `npm run check` fails |
+| `pre-push:*` | The push is aborted when `npm run test:push` fails. It is not run for a push that only deletes remote branches |
+| `setup:*` | `scripts/setup-hooks.mjs` repairs a broken `core.hooksPath` and does not overwrite a custom setting |
+| `scope:*` | The checks look only at files in the Git index. The formatting also covers the drafts in `issues/` |
+
+- The hooks are run through `git` rather than started directly, so a missing execute permission (`git` ignores the hook and continues) is also detected.
+- `npm` and `shellcheck` are replaced with fakes that record their arguments.
+- Inherited `GIT_*` variables are removed and the git configuration is isolated, so that the real repository and `~/.gitconfig` are not modified when the script is started from `pre-push`.
 
 ## Directory Layout
 
@@ -439,6 +455,7 @@ A variable that is forgotten ends up unset, so even when the main script gains a
 - `jq` is required for both versions. `regression.sh` also uses `perl`.
 - For the Linux version, bash is searched for in the order `bash` (on `PATH`), `/opt/homebrew/bin/bash`, `/usr/local/bin/bash`. macOS's `/bin/bash` is version 3.2 and is not eligible.
 - If you install bash 4.1+ and `flock` on macOS, the Linux version's cases also become eligible to run, but the Linux version uses GNU coreutils' `stat -c` / `date -d`, so it fails on macOS. The Linux version is verified on CI (ubuntu).
+- When `STATUSLINE_TEST_SKIP_DEBIAN_ON_MACOS=1`, the Linux version is skipped on macOS even if bash 4.1+ and `flock` are installed. `pre-push` sets it so that cases that always fail on macOS do not block a push.
 - The occurrence of skips is shown at the end of the results (`regression.sh` also shows the number of skipped cases).
 - CI runs only the Linux version on ubuntu and sets `STATUSLINE_TEST_REQUIRE_DEBIAN=1`. When this variable is `1`, an environment that cannot run the Linux version exits with an error instead of skipping.
   This prevents everything being skipped and still counting as success. The macOS version is not run on CI, so changes that involve the macOS version are verified by running `npm test` locally.

@@ -1,9 +1,11 @@
 #!/usr/bin/env node
 
-import { readdir, readFile, writeFile } from 'fs/promises';
+import { execFile } from 'child_process';
+import { access, readdir, readFile, writeFile } from 'fs/promises';
 import { join, relative } from 'path';
 import { fileURLToPath } from 'url';
 import { argv } from 'process';
+import { promisify } from 'util';
 
 /**
  * マークダウンファイルの文字を統一するフォーマッター
@@ -135,6 +137,33 @@ async function findMarkdownFiles(dir, baseDir = dir) {
 }
 
 /**
+ * Git の index にあるマークダウンファイルを取得 (--check 用)
+ *
+ * .gitignore で除外したファイル (issues/ の下書きなど) や未追跡のファイルの違反で、コミットを止めないため。
+ * 整形 (--check なし) は、それらも含む findMarkdownFiles の結果を対象にする。
+ */
+async function findIndexedMarkdownFiles(dir) {
+  const { stdout } = await promisify(execFile)(
+    'git',
+    ['ls-files', '-z', '--cached', '--', '*.md'],
+    { cwd: dir },
+  );
+  const files = [];
+  for (const path of stdout.split('\0')) {
+    // ドット始まりのパスは findMarkdownFiles と同じく除外
+    if (!path || path.split('/').some((seg) => seg.startsWith('.'))) continue;
+    const fullPath = join(dir, path);
+    try {
+      await access(fullPath);
+    } catch {
+      continue; // 削除したがステージしていないファイル
+    }
+    files.push(fullPath);
+  }
+  return files;
+}
+
+/**
  * マークダウンファイルを処理(フォーマットまたはチェック)
  * @param {string} filePath
  * @param {boolean} checkOnly - trueの場合はファイルを書き込まずチェックのみ
@@ -165,7 +194,9 @@ async function main() {
   const isCheckMode = process.argv.includes('--check');
   const rootDir = process.cwd();
 
-  const mdFiles = await findMarkdownFiles(rootDir);
+  const mdFiles = isCheckMode
+    ? await findIndexedMarkdownFiles(rootDir)
+    : await findMarkdownFiles(rootDir);
 
   if (mdFiles.length === 0) {
     console.log('No markdown files found.');

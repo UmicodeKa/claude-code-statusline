@@ -48,7 +48,10 @@ npm ci
 
 Running `npm ci` runs the `prepare` script (`scripts/setup-hooks.mjs`), which sets `git config core.hooksPath .githooks` to enable the bundled git hooks.
 
-- If `core.hooksPath` is already set to a different value, it is not overwritten; a warning is shown and the script exits. To enable the hooks in that case, run `git config core.hooksPath .githooks` manually.
+- If the repository's own (local scope) `core.hooksPath` points to a place that does not exist, or to this repository's `.githooks` in another form such as an absolute path, it is changed to the relative path `.githooks`.
+  With an absolute path, the hooks would stop running without any warning once the directory is renamed.
+- A custom setting, such as another directory that exists or a value in the global scope, is not overwritten; a warning is shown.
+  To enable the hooks in that case, run `git config --local --replace-all core.hooksPath .githooks` manually.
 - In an environment without `.git` or without `git`, it does nothing, and the installation itself does not fail.
 
 ### Branch Name Rules
@@ -63,6 +66,24 @@ Only new creation is checked. Commits to existing branches and renames (`git bra
 ```sh
 git switch -c feature/your-topic
 ```
+
+### Automatic Checks on Commit and Push
+
+The git hooks run the following commands, and abort the commit or push if they fail.
+
+| Hook | What it runs |
+| --- | --- |
+| `pre-commit` | `npm run check` |
+| `pre-push` | `npm run test:push` (skipped for a push that only deletes remote branches) |
+
+- The hooks only check, and never rewrite files. After fixing a violation, stage the fix again and then commit.
+- `npm run check` covers only the files in the Git index. Violations in files excluded by `.gitignore`, such as the drafts in `issues/`, or in files not yet `git add`ed, do not block a commit.
+- `npm run fix` and the automatic formatting on edit (`scripts/format-file.mjs`) also cover the drafts in `issues/` and untracked Markdown files.
+- What is checked is the content of the files in the working tree, not the content of the commit or push. For managed files, violations in unstaged changes also block.
+  Conversely, violations are missed when a fix was left unstaged, or when pushing a branch that is not checked out.
+- `npm run test:push` leaves the slow `test:isolation` out of `npm test` and runs the rest in parallel. `test:isolation` is covered by CI and by the `npm test` you run by hand before committing.
+- `node_modules` is required. In a new worktree, run `npm ci` first.
+- Do not bypass the hooks with `--no-verify`. The tests of the macOS version do not run on CI, so `pre-push` is their only automatic check.
 
 ### Commit Message Template
 
@@ -79,7 +100,8 @@ git config commit.template .gitmessage
 
 | Command | What it does |
 | --- | --- |
-| `npm test` | Runs, in order, the regression tests (`tests/regression.sh`), the background fetch behavior tests (`tests/git-fetch-behavior.sh`), the PR status display retrieval behavior tests (`tests/pr-status-behavior.sh`), the rate history behavior tests (`tests/rate-history-behavior.sh`), the color scheme auto-detection behavior tests (`tests/color-scheme-behavior.sh`), the isolation check of the test harness start environment (`tests/harness-isolation.sh`), the static parity check of both versions (`tests/script-parity.sh`), and the sync check of the Japanese and English documents (`tests/translation-parity.sh`) |
+| `npm test` | Runs, in order, the regression tests (`tests/regression.sh`), the background fetch behavior tests (`tests/git-fetch-behavior.sh`), the PR status display retrieval behavior tests (`tests/pr-status-behavior.sh`), the rate history behavior tests (`tests/rate-history-behavior.sh`), the color scheme auto-detection behavior tests (`tests/color-scheme-behavior.sh`), the isolation check of the test harness start environment (`tests/harness-isolation.sh`), the static parity check of both versions (`tests/script-parity.sh`), the sync check of the Japanese and English documents (`tests/translation-parity.sh`), and the tests of the git hooks and the scope of the checks (`tests/git-hooks.sh`) |
+| `npm run test:push` | Runs everything in `npm test` except `test:isolation`, in parallel (used by `pre-push`) |
 | `npm run preview` | Shows the actual output of each fixture in the terminal with the ANSI colors intact (`tests/e2e-preview.sh`). `--macos` / `--linux` shows only one version (`bash tests/e2e-preview.sh --linux`) |
 | `npm run check` | Runs the Markdown format check and lint, and ShellCheck on the shell scripts (`scripts/lint-shell.sh`) |
 | `npm run fix` | Runs the Markdown formatting and the automatic lint fixes |
@@ -123,8 +145,8 @@ You do not need to fix notation inconsistencies by hand. If you notice one, run 
 
 `npm run check` (`npm run lint:sh`) runs ShellCheck, through `scripts/lint-shell.sh`, on the shell scripts in the repository. If `shellcheck` is not found, it shows how to install it and fails.
 
-- The targets are the `*.sh` files, the test shims (`tests/lib/*-shim/*`), and the git hooks (`.githooks/*`), listed with `git ls-files`. Files not yet `git add`ed are included, and files excluded by `.gitignore` are not.
-  A new script that matches these patterns is included without any extra step.
+- The targets are the `*.sh` files, the test shims (`tests/lib/*-shim/*`), and the git hooks (`.githooks/*`), listed with `git ls-files`. Files not yet `git add`ed and files excluded by `.gitignore` are not included.
+  A new script that matches these patterns is included once you `git add` it.
   `statusline.conf` is excluded: it is a template containing only plain assignments, so every line would be reported as an unused variable (SC2034).
 - The `.shellcheckrc` at the repository root resolves `# shellcheck source=...` relative to the directory of the file (`source-path=SCRIPTDIR`), and follows `source` targets to check them too (`external-sources=true`).
   ShellCheck looks for this file by walking up from the directory of the file being checked, so editor extensions check with the same settings.

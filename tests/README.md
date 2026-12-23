@@ -17,8 +17,9 @@ macOS 版 (`statusline-macos.sh`) と Linux 版 (`statusline-linux.sh`) が同�
 | `e2e-preview.sh` | `npm run preview` | 実際の ANSI 色付き出力を端末に流し、目視で確認する |
 | `script-parity.sh` | `npm run test:parity` | 両スクリプトの共通ブロックの一致と、必要な記述が残っていることを静的に確かめる |
 | `translation-parity.sh` | `npm run test:translation` | 日本語のドキュメントと英語版 (`*.en.md`) の構造が食い違っていないことを静的に確かめる |
+| `git-hooks.sh` | `npm run test:hooks` | git hooks (`.githooks/`) の中断の条件、`core.hooksPath` の修復、検査と整形の対象範囲を検証する |
 
-`npm test` は `test:regression`、`test:fetch`、`test:pr`、`test:history`、`test:color`、`test:isolation`、`test:parity`、`test:translation` を順に実行します。`e2e-preview.sh` は合否を判定しないため `npm test` には含まれません。
+`npm test` は `test:regression`、`test:fetch`、`test:pr`、`test:history`、`test:color`、`test:isolation`、`test:parity`、`test:translation`、`test:hooks` を順に実行します。`e2e-preview.sh` は合否を判定しないため `npm test` には含まれません。
 
 ### regression.sh
 
@@ -205,6 +206,21 @@ PATH の先頭に `jq` と `defaults` のスタブを置き、呼び出しを記
 | `lists:<名前>` | 箇条書きの項目の数と字下げ (入れ子の深さ) が一致する。折り返しで字下げが落ちると入れ子が崩れる |
 
 - コードブロックの中は数えません。日本語の文字やプレースホルダ (`<名前>` など) を含むコードスパンは翻訳で変わるため、比べません。
+
+### git-hooks.sh
+
+一時リポジトリで本物の `git` を動かし、次の 4 種類を確かめます。statusline 本体は起動しません。
+
+| チェック名 | 確かめること |
+| --- | --- |
+| `pre-commit:*` | `npm run check` が失敗したらコミットを中断する |
+| `pre-push:*` | `npm run test:push` が失敗したら push を中断する。リモートブランチの削除だけの push では実行しない |
+| `setup:*` | `scripts/setup-hooks.mjs` が壊れた `core.hooksPath` を直し、独自の設定は上書きしない |
+| `scope:*` | 検査は Git の index にあるファイルだけを見る。整形は `issues/` の下書きも対象にする |
+
+- hook を直接起動せず `git` から動かすため、実行権限の欠落 (`git` は hook を無視して続行する) も検出します。
+- `npm` と `shellcheck` は、引数を記録する偽物に差し替えます。
+- `pre-push` から起動されたときに本物のリポジトリや `~/.gitconfig` を書き換えないよう、継承した `GIT_*` を消し、git の設定を隔離します。
 
 ## ディレクトリ構成
 
@@ -397,6 +413,7 @@ PR の状態表示の子プロセスが呼ぶ `gh api graphql ... --jq <式>` �
 - 両版に共通して `jq` が必要です。`regression.sh` は `perl` も使います。
 - Linux 版の bash は `bash` (`PATH` 上)、`/opt/homebrew/bin/bash`、`/usr/local/bin/bash` の順に探します。macOS の `/bin/bash` は 3.2 のため対象外です。
 - macOS に bash 4.1+ と `flock` を入れると Linux 版のケースも実行対象になりますが、Linux 版は GNU coreutils の `stat -c` / `date -d` を使うため macOS 上では失敗します。Linux 版は CI (ubuntu) で検証します。
+- `STATUSLINE_TEST_SKIP_DEBIAN_ON_MACOS=1` のとき、macOS では bash 4.1+ と `flock` があっても Linux 版を skip します。`pre-push` が設定し、macOS で必ず失敗するケースのために push が止まるのを防ぎます。
 - skip が発生したことは結果の末尾に表示されます (`regression.sh` は skip した件数も表示します)。
 - CI は ubuntu で Linux 版だけを実行し、`STATUSLINE_TEST_REQUIRE_DEBIAN=1` を設定しています。この変数が `1` のとき、Linux 版を実行できない環境では skip せずにエラー終了します。全件 skip のまま成功扱いになるのを防ぐためです。macOS 版は CI で実行されないため、macOS 版に関わる変更は手元で `npm test` を実行して確認します。
 

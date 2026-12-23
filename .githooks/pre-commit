@@ -1,0 +1,15 @@
+#!/bin/sh
+#
+# Run the static checks before committing. CI remains the final gate.
+#
+# Check only, never fix: rewriting files here would make the working tree
+# diverge from what is staged. The checks cover only files in the git index, so
+# ignored or untracked files (e.g. local drafts) never block a commit.
+
+npm run check </dev/null || {
+	cat >&2 <<'MESSAGE'
+pre-commit: 'npm run check' failed.
+  Run 'npm run fix' for Markdown, fix the rest by hand, then stage and commit again.
+MESSAGE
+	exit 1
+}

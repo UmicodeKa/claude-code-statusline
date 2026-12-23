@@ -35,6 +35,7 @@ Claude Code の statusline を描画するシェルスクリプトです。macOS
 5. 英語版のある日本語のドキュメント (`README.md`、`docs/SPEC.md`、`docs/DESIGN.md`、`docs/DEVELOPMENT.md`、`tests/README.md`) を変えたら、対応する `*.en.md` も同じ変更で更新する。日本語版が正本。見出し･表の行数･コードスパン･箇条書きの入れ子の食い違いは `tests/translation-parity.sh` が検出する。`CLAUDE.md` は英語版を作らない。
    `statusline.conf` のコメントは日英併記で、自動検出がないため、コメントを変えたら日本語と英語の両方の行を更新する。
 6. コミットの前に毎回 `npm test` と `npm run check` を実行し、両方が成功してからコミットする。失敗したら出力を `tail` や `grep` で絞らずに読み、失敗したタスクをすべて直す。仕上げに `npm run preview` (ANSI 色を含む実出力の目視確認) も実行する。
+   git hook も `pre-commit` で `npm run check`、`pre-push` で `npm run test:push` を実行し、失敗したら中断する。原因を直してやり直し、`--no-verify` で回避しない。`npm run check` は Git の index にあるファイルだけを見るため、新しいファイルは `git add` してから実行する。([詳細](docs/DEVELOPMENT.md#コミットと-push-の自動チェック))
 7. PR の説明には、影響する SPEC のセクションと、出力が変わるかどうかを書く。
 
 CI は Linux 版のみを実行します。macOS 版の変更はローカルの `npm test` で確認してください。回帰テストは実行できる側のスクリプトだけを検証するため、両版のドリフトは `npm test` に含まれる `tests/script-parity.sh` (OS 非依存、CI でも実行) で検出します。
@@ -94,7 +95,8 @@ statusline 本体 (`statusline-*.sh`) は、一般的なシェルスクリプト
 
 | コマンド | 内容 |
 | --- | --- |
-| `npm test` | 回帰テスト (`tests/regression.sh`) 、fetch 挙動テスト (`tests/git-fetch-behavior.sh`)、PR 取得の挙動テスト (`tests/pr-status-behavior.sh`)、rate 履歴の挙動テスト (`tests/rate-history-behavior.sh`)、カラースキームの自動判定の挙動テスト (`tests/color-scheme-behavior.sh`)、テストハーネスの起動環境の隔離チェック (`tests/harness-isolation.sh`)、両版の静的一致チェック (`tests/script-parity.sh`)、日英ドキュメントの同期チェック (`tests/translation-parity.sh`) |
+| `npm test` | 回帰テスト (`tests/regression.sh`) 、fetch 挙動テスト (`tests/git-fetch-behavior.sh`)、PR 取得の挙動テスト (`tests/pr-status-behavior.sh`)、rate 履歴の挙動テスト (`tests/rate-history-behavior.sh`)、カラースキームの自動判定の挙動テスト (`tests/color-scheme-behavior.sh`)、テストハーネスの起動環境の隔離チェック (`tests/harness-isolation.sh`)、両版の静的一致チェック (`tests/script-parity.sh`)、日英ドキュメントの同期チェック (`tests/translation-parity.sh`)、git hooks と検査対象の範囲のテスト (`tests/git-hooks.sh`) |
+| `npm run test:push` | `npm test` のうち `test:isolation` 以外を並列に実行する (`pre-push` が使う) |
 | `npm run preview` | ANSI 色付きの実出力を端末に表示する (`tests/e2e-preview.sh`) |
 | `npm run check` | Markdown の整形チェック、markdownlint、ShellCheck |
 | `npm run fix` | Markdown の整形と markdownlint の自動修正 |
