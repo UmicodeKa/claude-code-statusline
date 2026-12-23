@@ -12,9 +12,16 @@
 # バージョンだけを見ると Linux 版のケースが起動して必ず落ちる。
 # (jq は Linux 版固有ではなく両版共通の要件なので、ここではなく各テストの前提チェックで見る)
 #
+# STATUSLINE_TEST_SKIP_DEBIAN_ON_MACOS=1 のとき、macOS では bash と flock があっても空文字を返す (pre-push 用)。
+# Linux 版は GNU coreutils 前提で macOS では失敗するため、変更の内容に関係なく push が止まるのを防ぐ。
+#
 # regression.sh と git-fetch-behavior.sh の両方から使う (ドリフト防止のため共有)。
 find_debian_bash() {
   local candidate full_path
+  if [ "${STATUSLINE_TEST_SKIP_DEBIAN_ON_MACOS:-0}" = "1" ] && [ "$(uname -s)" = "Darwin" ]; then
+    printf ''
+    return
+  fi
   command -v flock >/dev/null 2>&1 || { printf ''; return; }
   for candidate in bash /opt/homebrew/bin/bash /usr/local/bin/bash; do
     full_path="$(command -v "$candidate" 2>/dev/null || true)"

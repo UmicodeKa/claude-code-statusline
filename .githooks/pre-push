@@ -4,6 +4,8 @@
 # only automatic check of the macOS version.
 #
 # 'test:push' leaves out the slow test:isolation, which 'npm test' and CI run.
+# On macOS it also skips the Linux version, which needs GNU coreutils and would
+# fail there regardless of the change if bash 4.1+ and flock are installed.
 # A push that only deletes remote branches sends no code, so it skips the tests.
 #
 # stdin: "<local-ref> SP <local-oid> SP <remote-ref> SP <remote-oid> LF"
@@ -15,7 +17,7 @@ while read -r _local_ref local_oid _remote_ref _remote_oid; do
 done
 [ "$needs_test" = 1 ] || exit 0
 
-npm run test:push </dev/null || {
+STATUSLINE_TEST_SKIP_DEBIAN_ON_MACOS=1 npm run test:push </dev/null || {
 	echo "pre-push: 'npm run test:push' failed. Fix the failing tests, commit, then push again." >&2
 	exit 1
 }

@@ -413,6 +413,7 @@ PR の状態表示の子プロセスが呼ぶ `gh api graphql ... --jq <式>` �
 - 両版に共通して `jq` が必要です。`regression.sh` は `perl` も使います。
 - Linux 版の bash は `bash` (`PATH` 上)、`/opt/homebrew/bin/bash`、`/usr/local/bin/bash` の順に探します。macOS の `/bin/bash` は 3.2 のため対象外です。
 - macOS に bash 4.1+ と `flock` を入れると Linux 版のケースも実行対象になりますが、Linux 版は GNU coreutils の `stat -c` / `date -d` を使うため macOS 上では失敗します。Linux 版は CI (ubuntu) で検証します。
+- `STATUSLINE_TEST_SKIP_DEBIAN_ON_MACOS=1` のとき、macOS では bash 4.1+ と `flock` があっても Linux 版を skip します。`pre-push` が設定し、macOS で必ず失敗するケースのために push が止まるのを防ぎます。
 - skip が発生したことは結果の末尾に表示されます (`regression.sh` は skip した件数も表示します)。
 - CI は ubuntu で Linux 版だけを実行し、`STATUSLINE_TEST_REQUIRE_DEBIAN=1` を設定しています。この変数が `1` のとき、Linux 版を実行できない環境では skip せずにエラー終了します。全件 skip のまま成功扱いになるのを防ぐためです。macOS 版は CI で実行されないため、macOS 版に関わる変更は手元で `npm test` を実行して確認します。
 

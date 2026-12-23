@@ -455,6 +455,7 @@ A variable that is forgotten ends up unset, so even when the main script gains a
 - `jq` is required for both versions. `regression.sh` also uses `perl`.
 - For the Linux version, bash is searched for in the order `bash` (on `PATH`), `/opt/homebrew/bin/bash`, `/usr/local/bin/bash`. macOS's `/bin/bash` is version 3.2 and is not eligible.
 - If you install bash 4.1+ and `flock` on macOS, the Linux version's cases also become eligible to run, but the Linux version uses GNU coreutils' `stat -c` / `date -d`, so it fails on macOS. The Linux version is verified on CI (ubuntu).
+- When `STATUSLINE_TEST_SKIP_DEBIAN_ON_MACOS=1`, the Linux version is skipped on macOS even if bash 4.1+ and `flock` are installed. `pre-push` sets it so that cases that always fail on macOS do not block a push.
 - The occurrence of skips is shown at the end of the results (`regression.sh` also shows the number of skipped cases).
 - CI runs only the Linux version on ubuntu and sets `STATUSLINE_TEST_REQUIRE_DEBIAN=1`. When this variable is `1`, an environment that cannot run the Linux version exits with an error instead of skipping.
   This prevents everything being skipped and still counting as success. The macOS version is not run on CI, so changes that involve the macOS version are verified by running `npm test` locally.

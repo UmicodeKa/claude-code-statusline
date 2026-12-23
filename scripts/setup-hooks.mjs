@@ -58,6 +58,10 @@ async function isRepairable(value) {
     .filter((line) => line.startsWith('worktree '))
     .map((line) => line.slice('worktree '.length));
 
+  // In a submodule or with --separate-git-dir, git lists the git directory instead of
+  // the checkout, so add the checkout itself.
+  worktrees.push(repoRoot);
+
   const ownHooksDirs = new Set();
   const targets = new Set();
   for (const worktree of worktrees) {

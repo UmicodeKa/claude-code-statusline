@@ -19,9 +19,12 @@ REPO_DIR="$(cd "$TESTS_DIR/.." && pwd)"
 for var in $(compgen -e); do
   case "$var" in GIT_*) unset "$var" ;; esac
 done
+# pre-push が渡す変数も消し、テスト内の hook が自分で設定したことを確かめられるようにする。
+unset STATUSLINE_TEST_SKIP_DEBIAN_ON_MACOS
 
 TMP_ROOT="$(cd "$(mktemp -d -t claude-statusline-hooks.XXXXXX)" && pwd -P)"
-trap 'rm -r "$TMP_ROOT" 2>/dev/null || true' EXIT
+# git のオブジェクトは読み取り専用のため、stdin が端末だと rm が確認を求めて止まる。stdin を外して防ぐ。
+trap 'rm -r "$TMP_ROOT" </dev/null 2>/dev/null || true' EXIT
 
 export GIT_CONFIG_NOSYSTEM=1
 export FAKE_LOG="$TMP_ROOT/fake.log"
@@ -76,7 +79,8 @@ new_repo() {
   case_dir="$TMP_ROOT/$1"
   repo="$case_dir/repo"
   mkdir -p "$repo/scripts"
-  export GIT_CONFIG_GLOBAL="$case_dir/gitconfig"
+  # GIT_CONFIG_GLOBAL は git 2.32 以降でしか効かないため、HOME も移す。
+  export HOME="$case_dir" XDG_CONFIG_HOME="$case_dir/xdg" GIT_CONFIG_GLOBAL="$case_dir/.gitconfig"
   printf '[user]\n\tname = test\n\temail = test@example.com\n' > "$GIT_CONFIG_GLOBAL"
   cp -Rp "$REPO_DIR/.githooks" "$repo/"
   cp -p "$REPO_DIR"/scripts/* "$repo/scripts/"
@@ -92,9 +96,11 @@ setup_hooks() { run node "${1:-$repo}/scripts/setup-hooks.mjs"; }
 
 make_fakes() {
   mkdir -p "$TMP_ROOT/bin"
+  # HOME を移すと、HOME に依存するバージョン管理ツールの node が動かないため、実体を先に解決しておく。
+  ln -s "$(node -p process.execPath)" "$TMP_ROOT/bin/node"
   cat > "$TMP_ROOT/bin/npm" <<'FAKE'
 #!/bin/sh
-echo "npm $*" >> "$FAKE_LOG"
+echo "npm $*${STATUSLINE_TEST_SKIP_DEBIAN_ON_MACOS:+ (skip Linux on macOS)}" >> "$FAKE_LOG"
 exit "$FAKE_NPM_STATUS"
 FAKE
   cat > "$TMP_ROOT/bin/shellcheck" <<'FAKE'
@@ -140,7 +146,7 @@ test_pre_push() {
   : > "$FAKE_LOG"
   run git -C "$repo" push origin main:feature/new
   expect_eq "pre-push:pass" yes "$(remote_has feature/new)"
-  expect_eq "pre-push:runs-tests" "npm run test:push" "$(cat "$FAKE_LOG")"
+  expect_eq "pre-push:runs-tests" "npm run test:push (skip Linux on macOS)" "$(cat "$FAKE_LOG")"
 
   # テストが走れば削除も止まるよう、npm を失敗させておく。
   : > "$FAKE_LOG"
@@ -148,7 +154,7 @@ test_pre_push() {
   expect_eq "pre-push:delete-only-skips" "no:" "$(remote_has feature/old):$(cat "$FAKE_LOG")"
 
   run git -C "$repo" push origin :feature/old2 main:feature/new2
-  expect_eq "pre-push:mixed-runs-tests" "npm run test:push" "$(cat "$FAKE_LOG")"
+  expect_eq "pre-push:mixed-runs-tests" "npm run test:push (skip Linux on macOS)" "$(cat "$FAKE_LOG")"
 }
 
 test_setup_repairs() {
@@ -202,6 +208,14 @@ test_setup_keeps() {
   git -C "$repo" config core.hooksPath my-hooks
   setup_hooks "$case_dir/linked"
   expect_eq "setup:custom-in-main-worktree-kept" my-hooks "$(hooks_path)"
+
+  # git worktree list が作業ツリーではなく Git ディレクトリを返す配置。
+  new_repo setup-separate-git-dir
+  git -C "$repo" init -q --separate-git-dir "$case_dir/gitdir"
+  mkdir "$repo/my-hooks"
+  git -C "$repo" config core.hooksPath my-hooks
+  setup_hooks
+  expect_eq "setup:custom-with-separate-git-dir-kept" my-hooks "$(hooks_path)"
 
   new_repo setup-global
   git config --global core.hooksPath "$case_dir/gone"
