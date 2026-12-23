@@ -44,7 +44,8 @@ npm ci
 
 `npm ci` を実行すると `prepare` スクリプト (`scripts/setup-hooks.mjs`) が走り、`git config core.hooksPath .githooks` を設定して同梱の git hooks を有効にします。
 
-- `core.hooksPath` が既に別の値に設定されている場合は上書きせず、警告を表示して終了します。その場合に hooks を有効にするには `git config core.hooksPath .githooks` を手動で実行します。
+- リポジトリ固有 (local スコープ) の `core.hooksPath` が、存在しない場所か、このリポジトリの `.githooks` を絶対パスなど別の表記で指している場合は、相対パスの `.githooks` に直します。絶対パスのままだと、ディレクトリ名を変えたときに hooks が警告なしに動かなくなるためです。
+- 実在する別のディレクトリや global スコープの値など、独自の設定は上書きせず、警告を表示します。その場合に hooks を有効にするには `git config --local --replace-all core.hooksPath .githooks` を手動で実行します。
 - `.git` が無い環境や `git` が無い環境では何もせず、インストール自体は失敗しません。
 
 ### ブランチ名の規則
@@ -60,6 +61,23 @@ npm ci
 git switch -c feature/your-topic
 ```
 
+### コミットと push の自動チェック
+
+git hooks が次のコマンドを実行し、失敗したらコミットや push を中断します。
+
+| hook | 実行内容 |
+| --- | --- |
+| `pre-commit` | `npm run check` |
+| `pre-push` | `npm run test:push` (リモートブランチを削除するだけの push では省く) |
+
+- hook は検査だけを行い、ファイルを書き換えません。違反を直したら、ステージし直してからコミットします。
+- `npm run check` の対象は、Git の index にあるファイルだけです。`issues/` の下書きのように `.gitignore` で除外したファイルや、まだ `git add` していないファイルの違反では止まりません。
+- `npm run fix` と編集時の自動整形 (`scripts/format-file.mjs`) は、`issues/` の下書きや未追跡の Markdown も対象にします。
+- 検査するのはコミットや push の内容ではなく、作業ツリーにあるファイルの内容です。管理下のファイルは、ステージしていない変更の違反でも止まります。逆に、修正のステージ漏れや、チェックアウトしていないブランチの push では違反を見逃します。
+- `npm run test:push` は、`npm test` から時間のかかる `test:isolation` を除き、残りを並列に実行します。`test:isolation` は CI と、コミット前に手で実行する `npm test` で確認します。
+- `node_modules` が必要です。新しい worktree では先に `npm ci` を実行します。
+- `--no-verify` で回避しません。macOS 版のテストは CI で実行されないため、`pre-push` が唯一の自動チェックです。
+
 ### コミットメッセージのテンプレート
 
 コミットメッセージは `.gitmessage` のテンプレートに沿って、`<種類>[(スコープ)]: <内容>` の形式で書きます。種類には絵文字付きの接頭辞を使います (例 `🐛fix`、`✨feat`、`📝docs`、`♻️refactor`、`💚test`、`🔧ci`、`🧹chore`)。一覧と書き方の例はテンプレート内にあります。
@@ -74,7 +92,8 @@ git config commit.template .gitmessage
 
 | コマンド | 内容 |
 | --- | --- |
-| `npm test` | 回帰テスト (`tests/regression.sh`) 、バックグラウンド fetch の挙動テスト (`tests/git-fetch-behavior.sh`)、PR の状態表示の取得の挙動テスト (`tests/pr-status-behavior.sh`)、rate 履歴の挙動テスト (`tests/rate-history-behavior.sh`)、カラースキームの自動判定の挙動テスト (`tests/color-scheme-behavior.sh`)、テストハーネスの起動環境の隔離チェック (`tests/harness-isolation.sh`)、両版の静的一致チェック (`tests/script-parity.sh`)、日本語版と英語版のドキュメントの同期チェック (`tests/translation-parity.sh`) を順に実行 |
+| `npm test` | 回帰テスト (`tests/regression.sh`) 、バックグラウンド fetch の挙動テスト (`tests/git-fetch-behavior.sh`)、PR の状態表示の取得の挙動テスト (`tests/pr-status-behavior.sh`)、rate 履歴の挙動テスト (`tests/rate-history-behavior.sh`)、カラースキームの自動判定の挙動テスト (`tests/color-scheme-behavior.sh`)、テストハーネスの起動環境の隔離チェック (`tests/harness-isolation.sh`)、両版の静的一致チェック (`tests/script-parity.sh`)、日本語版と英語版のドキュメントの同期チェック (`tests/translation-parity.sh`)、git hooks と検査対象の範囲のテスト (`tests/git-hooks.sh`) を順に実行 |
+| `npm run test:push` | `npm test` のうち `test:isolation` 以外を並列に実行 (`pre-push` が使う) |
 | `npm run preview` | 各 fixture の実出力を ANSI 色付きのまま端末に表示 (`tests/e2e-preview.sh`)。`--macos` / `--linux` で片方だけ表示できる (`bash tests/e2e-preview.sh --linux`) |
 | `npm run check` | Markdown の整形チェックと lint、シェルスクリプトの ShellCheck (`scripts/lint-shell.sh`) を実行 |
 | `npm run fix` | Markdown の整形と lint の自動修正を実行 |
@@ -114,7 +133,7 @@ git config commit.template .gitmessage
 
 `npm run check` (`npm run lint:sh`) は、`scripts/lint-shell.sh` を通してリポジトリのシェルスクリプトを ShellCheck にかけます。`shellcheck` が見つからないときは、インストール方法を表示して失敗します。
 
-- 対象は `git ls-files` で列挙する `*.sh`、テスト用の shim (`tests/lib/*-shim/*`)、git hooks (`.githooks/*`) です。まだ `git add` していないファイルも含み、`.gitignore` で除外したファイルは含みません。新しいスクリプトは、これらのパターンに合えば何もしなくても対象に入ります。`statusline.conf` は単純代入だけの雛形で、全行が未使用の変数の指摘 (SC2034) になるため対象外です。
+- 対象は `git ls-files` で列挙する `*.sh`、テスト用の shim (`tests/lib/*-shim/*`)、git hooks (`.githooks/*`) です。まだ `git add` していないファイルと、`.gitignore` で除外したファイルは含みません。新しいスクリプトは、これらのパターンに合えば `git add` した時点で対象に入ります。`statusline.conf` は単純代入だけの雛形で、全行が未使用の変数の指摘 (SC2034) になるため対象外です。
 - リポジトリのルートの `.shellcheckrc` が、`# shellcheck source=...` をそのファイルのディレクトリからの相対パスとして解決し (`source-path=SCRIPTDIR`)、`source` 先も追って検査する (`external-sources=true`) ように設定します。ShellCheck は検査するファイルのディレクトリから上にたどってこのファイルを探すため、エディタの拡張機能からも同じ設定で検査されます。
 - 指摘は原則として直します。直すと挙動が変わる場合や、statusline 本体の描画経路の fork が増える場合に限り、`# shellcheck disable=SC2086 # <理由>` のように行単位で抑制し、同じ行に理由を書きます。`.shellcheckrc` での全体の抑制は使いません。
 - ShellCheck は 0.11.0 以上を使います。0.10 以前は、0.11.0 で出なくなった指摘 (`A && B || C` の B が test コマンドのときの SC2015 など) を出し、テストの抑制に使っている SC2329 を知りません。CI はリリースのバイナリの v0.11.0 を sha256 で検証して入れます (`.github/workflows/ci.yml`)。

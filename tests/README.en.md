@@ -20,8 +20,9 @@ For the mapping between each defensive piece of code and the test that guards it
 | `e2e-preview.sh` | `npm run preview` | Prints the actual ANSI-colored output to the terminal for visual inspection |
 | `script-parity.sh` | `npm run test:parity` | Statically checks that the shared blocks of both scripts match and that required code is still present |
 | `translation-parity.sh` | `npm run test:translation` | Statically checks that the structure of each Japanese document and its English version (`*.en.md`) has not drifted apart |
+| `git-hooks.sh` | `npm run test:hooks` | Verifies when the git hooks (`.githooks/`) abort, the repair of `core.hooksPath`, and which files the checks and the formatting cover |
 
-`npm test` runs `test:regression`, `test:fetch`, `test:pr`, `test:history`, `test:color`, `test:isolation`, `test:parity`, and `test:translation` in order. `e2e-preview.sh` does not judge pass or fail, so it is not part of `npm test`.
+`npm test` runs `test:regression`, `test:fetch`, `test:pr`, `test:history`, `test:color`, `test:isolation`, `test:parity`, `test:translation`, and `test:hooks` in order. `e2e-preview.sh` does not judge pass or fail, so it is not part of `npm test`.
 
 ### regression.sh
 
@@ -224,6 +225,21 @@ The targets are `README.md`, `docs/SPEC.md`, `docs/DESIGN.md`, `docs/DEVELOPMENT
 | `lists:<name>` | The number and indent (nesting depth) of list items are the same. Losing the indent when wrapping a line breaks the nesting |
 
 - Code blocks are not counted. Code spans that contain Japanese characters or placeholders (such as `<name>`) are not compared, because they change in translation.
+
+### git-hooks.sh
+
+Runs the real `git` in temporary repositories and checks the following 4 kinds of behavior. It does not start the statusline scripts.
+
+| Check name | What it verifies |
+| --- | --- |
+| `pre-commit:*` | The commit is aborted when `npm run check` fails |
+| `pre-push:*` | The push is aborted when `npm run test:push` fails. It is not run for a push that only deletes remote branches |
+| `setup:*` | `scripts/setup-hooks.mjs` repairs a broken `core.hooksPath` and does not overwrite a custom setting |
+| `scope:*` | The checks look only at files in the Git index. The formatting also covers the drafts in `issues/` |
+
+- The hooks are run through `git` rather than started directly, so a missing execute permission (`git` ignores the hook and continues) is also detected.
+- `npm` and `shellcheck` are replaced with fakes that record their arguments.
+- Inherited `GIT_*` variables are removed and the git configuration is isolated, so that the real repository and `~/.gitconfig` are not modified when the script is started from `pre-push`.
 
 ## Directory Layout
 

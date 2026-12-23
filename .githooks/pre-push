@@ -1,0 +1,21 @@
+#!/bin/sh
+#
+# Run the tests before pushing. CI runs only the Linux version, so this is the
+# only automatic check of the macOS version.
+#
+# 'test:push' leaves out the slow test:isolation, which 'npm test' and CI run.
+# A push that only deletes remote branches sends no code, so it skips the tests.
+#
+# stdin: "<local-ref> SP <local-oid> SP <remote-ref> SP <remote-oid> LF"
+# (one line per ref; local-oid is all-zero for a deletion)
+
+needs_test=0
+while read -r _local_ref local_oid _remote_ref _remote_oid; do
+	case "$local_oid" in *[!0]*) needs_test=1 ;; esac
+done
+[ "$needs_test" = 1 ] || exit 0
+
+npm run test:push </dev/null || {
+	echo "pre-push: 'npm run test:push' failed. Fix the failing tests, commit, then push again." >&2
+	exit 1
+}
